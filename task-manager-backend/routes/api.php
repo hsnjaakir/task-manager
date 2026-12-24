@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\TaskController;
@@ -38,8 +39,20 @@ use App\Http\Controllers\Api\NotificationController;
 // });
 
 
+// Health check for uptime monitors and deploy verification
+Route::get('/health', function () {
+    try {
+        DB::connection()->getPdo();
+    } catch (\Throwable $e) {
+        return response()->json(['status' => 'error', 'database' => 'unreachable'], 503);
+    }
+
+    return response()->json(['status' => 'ok']);
+});
+
 Route::middleware('auth:sanctum')->group(function () {
-    Route::apiResource('tasks', TaskController::class);
+    // There is no single-task endpoint (TaskController has no show method)
+    Route::apiResource('tasks', TaskController::class)->except('show');
     Route::apiResource('projects', ProjectController::class);
 
     // Notifications (in-app bell)
@@ -51,8 +64,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
 // The working routes
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+// Limited to 10 attempts a minute per email + IP to slow down password guessing
+Route::middleware('throttle:auth')->group(function () {
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login', [AuthController::class, 'login']);
+});
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);

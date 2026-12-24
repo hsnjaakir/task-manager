@@ -13,7 +13,9 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         // Notify assignees of tasks due within the next 24 hours
-        $schedule->command('tasks:notify-due-soon')->dailyAt('08:00');
+        $schedule->command('tasks:notify-due-soon')
+            ->dailyAt('08:00')
+            ->timezone(config('app.schedule_timezone'));
     }
 
     /**

@@ -4,12 +4,24 @@ namespace App\Notifications;
 
 use App\Models\Task;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class TaskAssigned extends Notification
+class TaskAssigned extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    /**
+     * Sent by the queue worker, so API requests never wait on the mail server.
+     * Retried up to 3 times if the mail server is briefly unavailable.
+     */
+    public int $tries = 3;
+
+    public int $backoff = 60;
+
+    /** Skip quietly if the task was deleted before the email went out. */
+    public bool $deleteWhenMissingModels = true;
 
     public function __construct(
         public Task $task,

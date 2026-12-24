@@ -1,0 +1,8 @@
+# Laravel scheduler (runs the daily 08:00 due-soon reminder) and nightly database backup.
+# provision-server.sh installs this as /etc/cron.d/task-manager and replaces __APP_DIR__.
+# Times use the server's time zone.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+* * * * * www-data cd __APP_DIR__/task-manager-backend && php artisan schedule:run >> /dev/null 2>&1
+30 2 * * * root bash __APP_DIR__/deploy/scripts/backup-db.sh >> /var/log/task-manager-backup.log 2>&1
