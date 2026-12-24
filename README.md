@@ -44,3 +44,11 @@ A full-stack **Task Management System** built with:
 git clone https://github.com/your-username/task-manager.git
 cd task-manager
 
+
+---
+
+## 🚢 Deployment
+
+Production runs on one Ubuntu server: Nginx serves the Vue build at `/` and Laravel at `/api`, with MySQL, a queue worker for emails and cron for the daily reminder. GitHub Actions tests every push to `main` and deploys when tests pass.
+
+Start with the step-by-step [deployment guide](deploy/DEPLOYMENT-GUIDE.md): what to buy, server setup, GitHub Actions, first deploy and day-to-day running. [`deploy/README.md`](deploy/README.md) lists the deployment files.

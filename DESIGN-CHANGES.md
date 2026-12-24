@@ -79,8 +79,6 @@ Backend is unchanged apart from the new route — no migration needed.
 
 ## Still on the roadmap (need infrastructure decisions)
 - Real-time updates (Laravel Reverb/Pusher + Echo), AI task entry (needs an LLM API key), comments/activity log, recurring tasks, calendar view.
-<<<<<<< Updated upstream
-=======
 
 ---
 
@@ -192,4 +190,3 @@ Fix options (all valid):
 - **No email at all:** change the `via()` method in `app/Notifications/TaskAssigned.php` and `TaskDueSoon.php` to return `['database']` only; the in-app bell keeps working.
 
 Note: assignment emails send inline because `QUEUE_CONNECTION=sync`. For production, use a queue so a slow/broken mail server never blocks the request.
->>>>>>> Stashed changes

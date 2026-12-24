@@ -20,6 +20,10 @@ class AuthController extends Controller
     // Register
     public function register(RegisterRequest $request)
     {
+        if (! config('app.allow_registration')) {
+            return response()->json(['message' => 'Registration is closed.'], 403);
+        }
+
         $result = $this->authService->register($request->validated());
         return response()->json($result, 201);
     }

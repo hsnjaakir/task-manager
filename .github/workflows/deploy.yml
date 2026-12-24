@@ -1,0 +1,149 @@
+# CI/CD for the Task Manager (Laravel API + Vue SPA in one repo).
+#
+# Every push and pull request to main: run backend tests and build the frontend.
+# Push to main only: if both pass, deploy to the server.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   SSH_HOST         server IP address or hostname
+#   SSH_PORT         SSH port, usually 22
+#   SSH_USER         deploy user created by provision-server.sh (deployer)
+#   SSH_PRIVATE_KEY  private key printed by provision-server.sh
+#   APP_PATH         app folder on the server, e.g. /var/www/task-manager
+
+name: CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: task-manager-backend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_sqlite, bcmath, intl, zip
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: task-manager-backend/vendor
+          key: composer-${{ hashFiles('task-manager-backend/composer.lock') }}
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare .env and app key
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # phpunit.xml runs the tests against an in-memory SQLite database.
+      - name: Run tests
+        run: php artisan test
+
+  frontend-build:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: task-manager-frontend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: task-manager-frontend/package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      # Uses .env.production: the API is called at /api on the same domain.
+      - name: Build
+        run: npm run build
+
+      - name: Upload build
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: task-manager-frontend/dist
+          retention-days: 1
+
+  deploy:
+    name: Deploy to server
+    needs: [ backend-tests, frontend-build ]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download frontend build
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist-incoming
+
+      - name: Pull latest code on server
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+            cd "${{ secrets.APP_PATH }}"
+            rm -rf task-manager-frontend/dist-incoming
+            git fetch origin main
+            git reset --hard origin/main
+
+      - name: Upload frontend build to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "dist-incoming"
+          target: "${{ secrets.APP_PATH }}/task-manager-frontend"
+
+      - name: Run deploy script on server
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 15m
+          script: bash "${{ secrets.APP_PATH }}/deploy/scripts/deploy.sh"
+
+      - name: Check the site is up
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            APP_URL="$(grep -E '^APP_URL=' "${{ secrets.APP_PATH }}/task-manager-backend/.env" | cut -d= -f2- | tr -d '"')"
+            curl -fsS --retry 3 --retry-delay 5 "$APP_URL/api/health"

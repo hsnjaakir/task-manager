@@ -56,6 +56,20 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    /*
+    | Public sign-up. Set ALLOW_REGISTRATION=false to stop new accounts being
+    | created from the register page (admins can still add users by command).
+    */
+
+    'allow_registration' => (bool) env('ALLOW_REGISTRATION', true),
+
+    /*
+    | Time zone for scheduled jobs such as the 08:00 due-soon reminder.
+    | Stored dates stay in the application time zone (UTC).
+    */
+
+    'schedule_timezone' => env('SCHEDULE_TIMEZONE', 'UTC'),
+
     'asset_url' => env('ASSET_URL', '/'),
 
     /*

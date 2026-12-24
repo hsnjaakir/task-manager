@@ -9,7 +9,10 @@ import { useAuthStore } from '../stores/auth'
 
 const routes = [
   { path: '/login', component: Login },
-  { path: '/register', component: Register },
+  // Hidden when VITE_ALLOW_REGISTRATION=false (match ALLOW_REGISTRATION in the backend .env)
+  import.meta.env.VITE_ALLOW_REGISTRATION === 'false'
+    ? { path: '/register', redirect: '/login' }
+    : { path: '/register', component: Register },
   { path: '/dashboard', component: Dashboard, meta: { requiresAuth: true } },
   { path: '/projects', name: 'project.list', component: ProjectList, meta: { requiresAuth: true } },
   { path: '/', redirect: '/login' },

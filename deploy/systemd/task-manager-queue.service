@@ -1,0 +1,22 @@
+# Background worker that sends the task emails.
+# provision-server.sh installs this as /etc/systemd/system/task-manager-queue.service
+# and replaces __APP_DIR__.
+#
+#   sudo systemctl status task-manager-queue
+#   sudo journalctl -u task-manager-queue -f
+
+[Unit]
+Description=Task Manager queue worker
+After=network.target mysql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=__APP_DIR__/task-manager-backend
+# Restarts itself every hour (or when a deploy runs queue:restart) to free memory.
+ExecStart=/usr/bin/php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
